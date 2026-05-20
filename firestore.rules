@@ -1,0 +1,166 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Deny Catch-all Rules Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ==========================================
+    // REUSABLE SECURITY UTILITY FUNCTIONS
+    // ==========================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // Helper to extract fields
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // ==========================================
+    // ENTITY SCHEMATIC GATES
+    // ==========================================
+
+    function isValidUser(data) {
+      return data.id is string && data.id.size() <= 128
+        && data.name is string && data.name.size() <= 100
+        && data.email is string && data.email.size() <= 100
+        && data.role in ['farmer', 'buyer', 'driver', 'admin']
+        && data.avatar is string && data.avatar.size() <= 400
+        && data.organization is string && data.organization.size() <= 150
+        && (!data.keys().hasAny(['phone']) || (data.phone is string && data.phone.size() <= 30))
+        && (!data.keys().hasAny(['rating']) || (data.rating is number))
+        && (!data.keys().hasAny(['vehicleType']) || (data.vehicleType is string && data.vehicleType.size() <= 150))
+        && (!data.keys().hasAny(['vehicleCapacity']) || (data.vehicleCapacity is string && data.vehicleCapacity.size() <= 50))
+        && (!data.keys().hasAny(['licensePlate']) || (data.licensePlate is string && data.licensePlate.size() <= 30))
+        && (!data.keys().hasAny(['availabilityStatus']) || (data.availabilityStatus in ['available', 'on_delivery', 'offline']));
+    }
+
+    function isValidProduct(data) {
+      return data.id is string && data.id.size() <= 128
+        && data.name is string && data.name.size() <= 150
+        && data.category is string && data.category.size() <= 50
+        && data.farmerId is string && data.farmerId.size() <= 128
+        && data.farmerName is string && data.farmerName.size() <= 100
+        && data.description is string && data.description.size() <= 1000
+        && data.price is number && data.price >= 0.0
+        && data.unit is string && data.unit.size() <= 30
+        && data.image is string && data.image.size() <= 400
+        && data.quantityAvailable is int && data.quantityAvailable >= 0;
+    }
+
+    function isValidBooking(data) {
+      return data.id is string && data.id.size() <= 128
+        && data.productId is string && data.productId.size() <= 128
+        && data.productName is string && data.productName.size() <= 150
+        && data.quantity is int && data.quantity > 0
+        && data.totalPrice is number && data.totalPrice >= 0.0
+        && data.buyerId is string && data.buyerId.size() <= 128
+        && data.buyerName is string && data.buyerName.size() <= 100
+        && data.farmerId is string && data.farmerId.size() <= 128
+        && data.farmerName is string && data.farmerName.size() <= 100
+        && data.status in ['pending', 'accepted', 'picked_up', 'in_transit', 'delivered', 'cancelled']
+        && data.createdAt is string
+        && data.deliveryFee is number && data.deliveryFee >= 0.0;
+    }
+
+    function isValidChat(data) {
+      return data.id is string && data.id.size() <= 128
+        && data.bookingId is string && data.bookingId.size() <= 128
+        && data.senderId is string && data.senderId.size() <= 128
+        && data.senderName is string && data.senderName.size() <= 100
+        && data.senderRole in ['farmer', 'buyer', 'driver', 'admin']
+        && data.text is string && data.text.size() <= 1000
+        && data.timestamp is string;
+    }
+
+    function isValidNotification(data) {
+      return data.id is string && data.id.size() <= 128
+        && data.userId is string && data.userId.size() <= 128
+        && data.title is string && data.title.size() <= 150
+        && data.message is string && data.message.size() <= 500
+        && data.type in ['urgent', 'success', 'info']
+        && data.timestamp is string
+        && data.read is bool;
+    }
+
+    // ==========================================
+    // RESOURCE CORRIDORS
+    // ==========================================
+
+    match /users/{userId} {
+      allow get, list: if isSignedIn();
+      allow create: if isOwner(userId) && isValidUser(incoming()) && incoming().role != 'admin';
+      allow update: if isOwner(userId) && isValidUser(incoming()) && (
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'avatar', 'organization', 'phone', 
+          'vehicleType', 'vehicleCapacity', 'licensePlate', 'availabilityStatus'
+        ])
+      );
+    }
+
+    match /products/{productId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(productId) && isValidProduct(incoming()) && incoming().farmerId == request.auth.uid;
+      allow update: if isSignedIn() && isValidId(productId) && isValidProduct(incoming()) && existing().farmerId == request.auth.uid 
+        && incoming().farmerId == existing().farmerId
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'category', 'description', 'price', 'unit', 'image', 'quantityAvailable', 'rating'
+          ])
+        );
+      allow delete: if isSignedIn() && existing().farmerId == request.auth.uid;
+    }
+
+    match /bookings/{bookingId} {
+      allow read: if isSignedIn() && (
+        resource.data.buyerId == request.auth.uid || 
+        resource.data.farmerId == request.auth.uid || 
+        resource.data.driverId == request.auth.uid || 
+        resource.data.status == 'pending'
+      );
+      allow create: if isSignedIn() && isValidId(bookingId) && isValidBooking(incoming()) && incoming().buyerId == request.auth.uid;
+      allow update: if isSignedIn() && isValidId(bookingId) && isValidBooking(incoming()) && (
+        // Buyer updating statuses
+        (existing().buyerId == request.auth.uid && incoming().buyerId == existing().buyerId && incoming().diff(existing()).affectedKeys().hasOnly(['quantity', 'totalPrice', 'status'])) ||
+        // Farmer updating statuses
+        (existing().farmerId == request.auth.uid && incoming().farmerId == existing().farmerId && incoming().diff(existing()).affectedKeys().hasOnly(['status'])) ||
+        // Assigned Driver or accepting Driver
+        (
+          (existing().driverId == null && incoming().driverId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['driverId', 'driverName', 'status', 'trackingSteps'])) ||
+          (existing().driverId == request.auth.uid && incoming().driverId == existing().driverId && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'currentCoord', 'trackingSteps']))
+        )
+      );
+    }
+
+    match /chats/{chatId} {
+      allow read: if isSignedIn() && (
+        resource.data.senderId == request.auth.uid ||
+        get(/databases/$(database)/documents/bookings/$(resource.data.bookingId)).data.buyerId == request.auth.uid ||
+        get(/databases/$(database)/documents/bookings/$(resource.data.bookingId)).data.farmerId == request.auth.uid ||
+        get(/databases/$(database)/documents/bookings/$(resource.data.bookingId)).data.driverId == request.auth.uid
+      );
+      allow create: if isSignedIn() && isValidId(chatId) && isValidChat(incoming()) && incoming().senderId == request.auth.uid;
+    }
+
+    match /notifications/{notificationId} {
+      allow read, update, delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+      // Allow systems/cooperative notifications creation
+      allow create: if isSignedIn() && isValidId(notificationId) && isValidNotification(incoming());
+    }
+  }
+}

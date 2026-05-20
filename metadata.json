@@ -1,0 +1,6 @@
+{
+  "name": "Kenu Logistics Hub",
+  "description": "An interactive agricultural logistics and marketplace platform connecting Farmers, Buyers, and Drivers with real-time route tracking, checkout booking, and live chat.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

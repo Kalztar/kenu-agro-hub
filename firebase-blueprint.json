@@ -1,0 +1,121 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profiles for farmers, buyers, drivers, and admins.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "role": { "type": "string" },
+        "avatar": { "type": "string" },
+        "organization": { "type": "string" },
+        "phone": { "type": "string" },
+        "rating": { "type": "number" },
+        "vehicleType": { "type": "string" },
+        "vehicleCapacity": { "type": "string" },
+        "licensePlate": { "type": "string" },
+        "availabilityStatus": { "type": "string" }
+      },
+      "required": ["id", "name", "email", "role", "avatar", "organization"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Agricultural produce listings submitted by cooperative farmers.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "farmerId": { "type": "string" },
+        "farmerName": { "type": "string" },
+        "description": { "type": "string" },
+        "price": { "type": "number" },
+        "unit": { "type": "string" },
+        "image": { "type": "string" },
+        "quantityAvailable": { "type": "integer" },
+        "rating": { "type": "number" }
+      },
+      "required": ["id", "name", "category", "farmerId", "farmerName", "price", "unit", "quantityAvailable"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "Logistics bookings representing transport and agricultural produce orders.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "productId": { "type": "string" },
+        "productName": { "type": "string" },
+        "quantity": { "type": "integer" },
+        "totalPrice": { "type": "number" },
+        "buyerId": { "type": "string" },
+        "buyerName": { "type": "string" },
+        "farmerId": { "type": "string" },
+        "farmerName": { "type": "string" },
+        "driverId": { "type": "string" },
+        "driverName": { "type": "string" },
+        "status": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "deliveryFee": { "type": "number" },
+        "origin": { "type": "object" },
+        "destination": { "type": "object" },
+        "currentCoord": { "type": "object" },
+        "trackingSteps": { "type": "array" }
+      },
+      "required": ["id", "productId", "productName", "quantity", "totalPrice", "buyerId", "buyerName", "farmerId", "farmerName", "status", "createdAt", "deliveryFee", "origin", "destination", "currentCoord"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Direct or order-specific coordination messaging logs.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "bookingId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "senderRole": { "type": "string" },
+        "text": { "type": "string" },
+        "timestamp": { "type": "string" }
+      },
+      "required": ["id", "bookingId", "senderId", "senderName", "senderRole", "text", "timestamp"]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "User notifications regarding booking status and listed crops.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "type": { "type": "string" },
+        "timestamp": { "type": "string" },
+        "read": { "type": "boolean" }
+      },
+      "required": ["id", "userId", "title", "message", "type", "timestamp", "read"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles catalog"
+    },
+    "/products/{productId}": {
+      "schema": "Product",
+      "description": "Agricultural listed products catalog"
+    },
+    "/bookings/{bookingId}": {
+      "schema": "Booking",
+      "description": "Transportation and delivery bookings"
+    },
+    "/chats/{chatId}": {
+      "schema": "ChatMessage",
+      "description": "Transaction and route coordination chat messages"
+    },
+    "/notifications/{notificationId}": {
+      "schema": "NotificationItem",
+      "description": "Historic notification updates filtered per user"
+    }
+  }
+}
